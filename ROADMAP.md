@@ -9,8 +9,8 @@ End result: a JSON REST API with auth, tests, and stats like "personal best per 
 Tick a box when the lesson's exercise runs, then commit and push to GitHub (one commit per lesson minimum).
 
 ## Phase 1: Go basics (a CLI, no server yet)
-- [ ] L1  Setup, `go mod`, `package main`, `fmt`, variables, types, zero values, constants
-- [ ] L2  `if`, `for`, `switch`, functions, multiple returns, the `error` value
+- [x] L1  Setup, `go mod`, `package main`, `fmt`, variables, types, zero values, constants
+- [x] L2  `if`, `for`, `switch`, functions, multiple returns, the `error` value
 - [ ] L3  Structs, methods, pointers (`Workout`, `Set`)
 - [ ] L4  Slices, maps, `range` (total volume, best set per exercise)
 - [ ] L5  Interfaces, custom errors, `errors.Is` / `errors.As`, `%w` wrapping

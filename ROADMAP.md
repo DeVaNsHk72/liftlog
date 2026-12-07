@@ -11,8 +11,8 @@ Tick a box when the lesson's exercise runs, then commit and push to GitHub (one 
 ## Phase 1: Go basics (a CLI, no server yet)
 - [x] L1  Setup, `go mod`, `package main`, `fmt`, variables, types, zero values, constants
 - [x] L2  `if`, `for`, `switch`, functions, multiple returns, the `error` value
-- [ ] L3  Structs, methods, pointers (`Workout`, `Set`)
-- [ ] L4  Slices, maps, `range` (total volume, best set per exercise)
+- [x] L3  Structs, methods, pointers (`Workout`, `Set`)
+- [x] L4  Slices, maps, `range` (total volume, best set per exercise)
 - [ ] L5  Interfaces, custom errors, `errors.Is` / `errors.As`, `%w` wrapping
 
 ## Phase 2: Project shape + HTTP

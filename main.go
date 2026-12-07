@@ -1,10 +1,13 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 )
+
+// ---------- Types ----------
 
 type Set struct {
 	Reps   int
@@ -20,6 +23,22 @@ type Workout struct {
 	Date      string
 	Exercises []Exercise
 }
+
+// ---------- Interfaces ----------
+
+// Volumer is anything that can report its training volume.
+// Set, Exercise and Workout all satisfy it without saying so:
+// having a Volume() float64 method is enough.
+type Volumer interface {
+	Volume() float64
+}
+
+// Compile-time checks: the build fails if a type stops satisfying Volumer.
+var (
+	_ Volumer = Set{}
+	_ Volumer = Exercise{}
+	_ Volumer = Workout{}
+)
 
 func (s Set) Volume() float64 {
 	return float64(s.Reps) * s.Weight
@@ -45,15 +64,74 @@ func (w Workout) Volume() float64 {
 	return total
 }
 
+// Describe accepts any Volumer, then uses a type switch to find out
+// which concrete type is inside the interface.
+func Describe(v Volumer) string {
+	switch x := v.(type) {
+	case Set:
+		return fmt.Sprintf("set       %-22v volume %.1f", x, x.Volume())
+	case Exercise:
+		return fmt.Sprintf("exercise  %-22s volume %.1f", x.Name, x.Volume())
+	case Workout:
+		return fmt.Sprintf("workout   %-22s volume %.1f", x.Date, x.Volume())
+	default:
+		return fmt.Sprintf("unknown %T", x)
+	}
+}
+
+// ---------- Errors ----------
+
+// ErrNotFound is a sentinel error: one shared value callers compare against
+// with errors.Is. database/sql does the same thing with sql.ErrNoRows.
+var ErrNotFound = errors.New("not found")
+
+// ValidationError is a custom error type: it carries data (which field,
+// what value) that a caller can pull out with errors.As.
+type ValidationError struct {
+	Field string
+	Value any // any = interface{} = a value of any type
+	Rule  string
+}
+
+// Error() string is the only method the built-in error interface needs.
+func (e *ValidationError) Error() string {
+	return fmt.Sprintf("%s %s, got %v", e.Field, e.Rule, e.Value)
+}
+
 func NewSet(reps int, weight float64) (Set, error) {
 	if reps <= 0 {
-		return Set{}, fmt.Errorf("reps must be > 0, got %d", reps)
+		return Set{}, &ValidationError{Field: "reps", Value: reps, Rule: "must be > 0"}
 	}
 	if weight < 0 {
-		return Set{}, fmt.Errorf("weight must be >= 0, got %.1f", weight)
+		return Set{}, &ValidationError{Field: "weight", Value: weight, Rule: "must be >= 0"}
 	}
 	return Set{Reps: reps, Weight: weight}, nil
 }
+
+// AddSet has a pointer receiver because it changes the Exercise.
+// It wraps NewSet's error with %w: adds context, keeps the original inside.
+func (e *Exercise) AddSet(reps int, weight float64) error {
+	s, err := NewSet(reps, weight)
+	if err != nil {
+		return fmt.Errorf("add set to %s: %w", e.Name, err)
+	}
+	e.Sets = append(e.Sets, s)
+	return nil
+}
+
+// FindExercise returns the most recent logged session of an exercise.
+func FindExercise(history []Workout, name string) (Exercise, error) {
+	for i := len(history) - 1; i >= 0; i-- { // newest first
+		for _, e := range history[i].Exercises {
+			if e.Name == name {
+				return e, nil
+			}
+		}
+	}
+	return Exercise{}, fmt.Errorf("exercise %q: %w", name, ErrNotFound)
+}
+
+// ---------- Stats (from L4) ----------
 
 func BestSets(history []Workout) map[string]Set {
 	best := map[string]Set{}
@@ -72,18 +150,8 @@ func BestSets(history []Workout) map[string]Set {
 	return best
 }
 
-func Frequency(history []Workout) map[string]int {
-	counts := map[string]int{}
-	for _, w := range history {
-		for _, e := range w.Exercises {
-			counts[e.Name]++
-		}
-	}
-	return counts
-}
-
-func main() {
-	history := []Workout{
+func sampleHistory() []Workout {
+	return []Workout{
 		{
 			Date: "2026-12-01",
 			Exercises: []Exercise{
@@ -107,29 +175,57 @@ func main() {
 			},
 		},
 	}
+}
 
-	for _, w := range history {
-		fmt.Printf("%s  volume %.1f kg\n", w.Date, w.Volume())
+// handle shows how a caller inspects an error chain.
+func handle(err error) {
+	var ve *ValidationError
+	switch {
+	case err == nil:
+		fmt.Println("  ok")
+	case errors.Is(err, ErrNotFound):
+		fmt.Println("  404-style:", err)
+	case errors.As(err, &ve):
+		fmt.Printf("  400-style: field=%s value=%v  (full: %v)\n", ve.Field, ve.Value, err)
+	default:
+		fmt.Println("  500-style:", err)
+	}
+}
+
+func main() {
+	history := sampleHistory()
+
+	fmt.Println("Interfaces: one slice, three different types")
+	items := []Volumer{
+		Set{Reps: 5, Weight: 100},
+		history[0].Exercises[0],
+		history[2],
+	}
+	for _, v := range items {
+		fmt.Println(" ", Describe(v))
 	}
 
-	best := BestSets(history)
+	// Type assertion: pull a concrete type back out of an interface.
+	if s, ok := items[0].(Set); ok {
+		fmt.Println("  items[0] is a Set with", s.Reps, "reps")
+	}
+
 	fmt.Println("\nPersonal bests")
+	best := BestSets(history)
 	for _, name := range slices.Sorted(maps.Keys(best)) {
 		fmt.Printf("  %-12s %v\n", name, best[name])
 	}
 
-	freq := Frequency(history)
-	fmt.Println("\nFrequency")
-	for _, name := range slices.Sorted(maps.Keys(freq)) {
-		fmt.Printf("  %-12s %d\n", name, freq[name])
-	}
+	fmt.Println("\nErrors: wrap with %w, inspect with errors.Is / errors.As")
+	bench := Exercise{Name: "Bench Press"}
+	handle(bench.AddSet(8, 80)) // valid
+	handle(bench.AddSet(0, 80)) // ValidationError, wrapped
+	handle(bench.AddSet(8, -5)) // ValidationError, wrapped
+	fmt.Println("  bench now has", len(bench.Sets), "set(s):", bench.Sets)
 
-	a := []int{1, 2, 3}
-	b := a[:2]
-	b[0] = 99
-	fmt.Println("\nShared backing array:", a)
-
-	if _, err := NewSet(0, 50); err != nil {
-		fmt.Println("error:", err)
-	}
+	_, err := FindExercise(history, "Squat")
+	handle(err) // found
+	_, err = FindExercise(history, "Overhead Press")
+	handle(err)                        // ErrNotFound, wrapped
+	handle(errors.New("disk on fire")) // anything else
 }

@@ -13,7 +13,7 @@ Tick a box when the lesson's exercise runs, then commit and push to GitHub (one 
 - [x] L2  `if`, `for`, `switch`, functions, multiple returns, the `error` value
 - [x] L3  Structs, methods, pointers (`Workout`, `Set`)
 - [x] L4  Slices, maps, `range` (total volume, best set per exercise)
-- [ ] L5  Interfaces, custom errors, `errors.Is` / `errors.As`, `%w` wrapping
+- [x] L5  Interfaces, custom errors, `errors.Is` / `errors.As`, `%w` wrapping
 
 ## Phase 2: Project shape + HTTP
 - [ ] L6  Packages, `internal/`, `cmd/`, exported vs unexported names

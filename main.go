@@ -1,76 +1,106 @@
 package main
 
-import (
-	"errors"
-	"fmt"
-)
+import "fmt"
 
-type Workout struct {
-	Exercise string
-	Sets     int
-	Reps     int
-	Weight   float64
+type Set struct {
+	Reps   int
+	Weight float64
 }
 
-func volume(sets int, reps int, weight float64) (float64, error) {
-	if sets <= 0 {
-		return 0, fmt.Errorf("sets must be > 0, got %d", sets)
+type Exercise struct {
+	Name string
+	Sets []Set
+}
+
+func (s Set) Volume() float64 {
+	return float64(s.Reps) * s.Weight
+}
+
+func (e Exercise) Volume() float64 {
+	var total float64
+	for _, s := range e.Sets {
+		total += s.Volume()
 	}
+	return total
+}
+
+func NewSet(reps int, weight float64) (Set, error) {
 	if reps <= 0 {
-		return 0, errors.New("invalid reps")
+		return Set{}, fmt.Errorf("reps must be > 0, got %d", reps)
 	}
 	if weight < 0 {
-		return 0, errors.New("invalid weight")
+		return Set{}, fmt.Errorf("weight must be >= 0, got %.1f", weight)
 	}
-	volume := float64(sets) * float64(reps) * weight
-	return volume, nil
+
+	return Set{
+		Reps:   reps,
+		Weight: weight,
+	}, nil
 }
 
-func repRange(reps int) string {
-	switch {
-	case reps >= 1 && reps <= 5:
-		return "strength"
-	case reps >= 6 && reps <= 12:
-		return "hypertrophy"
-	case reps > 12:
-		return "endurance"
-	}
-	return "invalid"
+func bumpCopy(s Set) {
+	s.Weight += 5
+}
+
+func bump(s *Set) {
+	s.Weight += 5
+}
+
+func (s Set) String() string {
+	return fmt.Sprintf("%d x %.1fkg", s.Reps, s.Weight)
 }
 
 func main() {
-	ex1 := Workout{
-		Exercise: "Bench Press",
-		Sets:     4,
-		Reps:     8,
-		Weight:   72.5,
-	}
-	const kgToLb = 2.20462
-
-	for i := 0; i < 4; i++ {
-		fmt.Printf("Set %v : %v x %vkg\n", i+1, ex1.Reps, ex1.Weight)
+	ex1 := Exercise{
+		Name: "Bench Press",
 	}
 
-	var weightcheck float64 = 20
-	for weightcheck < 72.5 {
-		fmt.Printf("%.0f ", weightcheck)
-		weightcheck += 20
+	set, err := NewSet(8, 72.5)
+	if err != nil {
+		fmt.Println("Error:", err)
+		return
 	}
-	fmt.Println()
+	ex1.Sets = append(ex1.Sets, set)
 
-	vol1, err1 := volume(ex1.Sets, ex1.Reps, ex1.Weight)
-	vol2, err2 := volume(-5, ex1.Reps, ex1.Weight)
+	set, err = NewSet(8, 75.0)
+	if err != nil {
+		fmt.Println("Error:", err)
+		return
+	}
+	ex1.Sets = append(ex1.Sets, set)
 
-	if err1 == nil {
-		fmt.Println(vol1)
-	} else {
-		fmt.Println(err1)
+	set, err = NewSet(8, 77.5)
+	if err != nil {
+		fmt.Println("Error:", err)
+		return
+	}
+	ex1.Sets = append(ex1.Sets, set)
+
+	fmt.Println(ex1.Name)
+	for i, s := range ex1.Sets {
+		fmt.Printf("  Set %d: %v\n", i+1, s)
+	}
+	fmt.Printf("  Total volume: %.1f kg\n\n", ex1.Volume())
+
+	s1 := Set{
+		Reps:   6,
+		Weight: 17,
+	}
+	fmt.Println("Copy vs pointer")
+	fmt.Printf("  before:         %v\n", s1)
+	bumpCopy(s1)
+	fmt.Printf("  after bumpCopy: %v  (unchanged)\n", s1)
+	bump(&s1)
+	fmt.Printf("  after bump:     %v  (changed)\n\n", s1)
+
+	fmt.Println("Validation")
+
+	if _, err := NewSet(-2, 77.5); err != nil {
+		fmt.Println("  error:", err)
 	}
 
-	if err2 == nil {
-		fmt.Println(vol2)
-	} else {
-		fmt.Println(err2)
+	if _, err := NewSet(45, -10); err != nil {
+		fmt.Println("  error:", err)
 	}
 
 }

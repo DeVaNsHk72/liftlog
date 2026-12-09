@@ -29,3 +29,13 @@ func BestSets(history []Workout) map[string]Set {
 	}
 	return best
 }
+
+func FindWorkout(history []Workout, id int) (Workout, error) {
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i].ID == id {
+			return history[i], nil
+		}
+	}
+
+	return Workout{}, fmt.Errorf("workout %d: %w", id, ErrNotFound)
+}

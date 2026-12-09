@@ -13,6 +13,7 @@ type Exercise struct {
 }
 
 type Workout struct {
+	ID        int
 	Date      string
 	Exercises []Exercise
 }

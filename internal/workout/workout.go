@@ -1,21 +1,26 @@
 package workout
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
 
 type Set struct {
-	Reps   int
-	Weight float64
+	Reps   int     `json:"reps"`
+	Weight float64 `json:"weight_kg"`
 }
 
 type Exercise struct {
-	Name string
-	Sets []Set
+	Name string `json:"name"`
+	Sets []Set  `json:"sets"`
 }
 
 type Workout struct {
-	ID        int
-	Date      string
-	Exercises []Exercise
+	ID        int        `json:"id"`
+	Date      string     `json:"date"`
+	Exercises []Exercise `json:"exercises"`
 }
 
 type Volumer interface {
@@ -52,14 +57,22 @@ func (w Workout) Volume() float64 {
 	return total
 }
 
+func (s Set) Validate() error {
+	if s.Reps <= 0 {
+		return &ValidationError{Field: "reps", Value: s.Reps, Rule: "must be > 0"}
+	}
+	if s.Weight < 0 {
+		return &ValidationError{Field: "weight_kg", Value: s.Weight, Rule: "must be >= 0"}
+	}
+	return nil
+}
+
 func NewSet(reps int, weight float64) (Set, error) {
-	if reps <= 0 {
-		return Set{}, &ValidationError{Field: "reps", Value: reps, Rule: "must be > 0"}
+	s := Set{Reps: reps, Weight: weight}
+	if err := s.Validate(); err != nil {
+		return Set{}, err
 	}
-	if weight < 0 {
-		return Set{}, &ValidationError{Field: "weight", Value: weight, Rule: "must be >= 0"}
-	}
-	return Set{Reps: reps, Weight: weight}, nil
+	return s, nil
 }
 
 func (e *Exercise) AddSet(reps int, weight float64) error {
@@ -82,4 +95,32 @@ func Describe(v Volumer) string {
 	default:
 		return fmt.Sprintf("unknown %T", x)
 	}
+}
+
+func (wk Workout) Validate() error {
+	if _, err := time.Parse("2006-01-02", wk.Date); err != nil {
+		return &ValidationError{Field: "date", Value: wk.Date, Rule: "must be YYYY-MM-DD"}
+	}
+	if len(wk.Exercises) == 0 {
+		return &ValidationError{Field: "exercises", Value: 0, Rule: "must have at least 1 exercise"}
+	}
+	for i, e := range wk.Exercises {
+		if strings.TrimSpace(e.Name) == "" {
+			return &ValidationError{Field: fmt.Sprintf("exercises[%d].name", i), Value: e.Name, Rule: "must not be empty"}
+		}
+		if len(e.Sets) == 0 {
+			return &ValidationError{Field: fmt.Sprintf("exercises[%d].sets", i), Value: 0, Rule: "must have at least 1 set"}
+		}
+		for j, set := range e.Sets {
+			if err := set.Validate(); err != nil {
+				var ve *ValidationError
+				if errors.As(err, &ve) {
+					ve.Field = fmt.Sprintf("exercises[%d].sets[%d].%s", i, j, ve.Field)
+					return ve
+				}
+				return err
+			}
+		}
+	}
+	return nil
 }

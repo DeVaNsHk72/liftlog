@@ -18,7 +18,7 @@ Tick a box when the lesson's exercise runs, then commit and push to GitHub (one 
 ## Phase 2: Project shape + HTTP
 - [x] L6  Packages, `internal/`, `cmd/`, exported vs unexported names
 - [x] L7  `net/http`, `ServeMux` route patterns (`GET /workouts/{id}`), handlers
-- [ ] L8  JSON in and out, struct tags, validation, error responses
+- [x] L8  JSON in and out, struct tags, validation, error responses
 
 ## Phase 3: SQL
 - [ ] L9  `database/sql`, SQLite, schema file, `Exec`, `QueryRow`, `Scan`, `sql.ErrNoRows`

@@ -1,72 +1,102 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
-	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/devanshk72/liftlog/internal/workout"
 )
 
 type Server struct {
+	mu      sync.Mutex
 	history []workout.Workout
+	nextID  int
 }
 
 func NewServer(h []workout.Workout) *Server {
-	return &Server{history: h}
+	return &Server{history: h, nextID: len(h) + 1}
 }
 
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("GET /workouts", s.listWorkouts)
+	mux.HandleFunc("POST /workouts", s.createWorkout)
 	mux.HandleFunc("GET /workouts/{id}", s.getWorkout)
 	mux.HandleFunc("GET /stats/best", s.bestSets)
 	return mux
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
-	fmt.Fprintln(w, "ok")
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 func (s *Server) listWorkouts(w http.ResponseWriter, r *http.Request) {
-	for _, wk := range s.history {
-		fmt.Fprintf(w, "%d  %s  %.1f kg\n", wk.ID, wk.Date, wk.Volume())
-	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	writeJSON(w, http.StatusOK, s.history)
 }
 
 func (s *Server) getWorkout(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
-		http.Error(w, "id must be a number", http.StatusBadRequest)
+		writeError(w, http.StatusBadRequest, "id must be a number")
 		return
 	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	wk, err := workout.FindWorkout(s.history, id)
 	if err != nil {
 		if errors.Is(err, workout.ErrNotFound) {
-			http.Error(w, err.Error(), http.StatusNotFound)
+			writeError(w, http.StatusNotFound, err.Error())
 			return
 		}
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		writeError(w, http.StatusInternalServerError, "internal error")
 		return
 	}
 
-	fmt.Fprintf(w, "Workout %d on %s  (volume %.1f kg)\n", wk.ID, wk.Date, wk.Volume())
-	for _, e := range wk.Exercises {
-		fmt.Fprintf(w, "\n%s\n", e.Name)
-		for _, set := range e.Sets {
-			fmt.Fprintf(w, "  %v\n", set)
-		}
-	}
+	writeJSON(w, http.StatusOK, wk)
 }
 
 func (s *Server) bestSets(w http.ResponseWriter, r *http.Request) {
-	best := workout.BestSets(s.history)
-	for _, name := range slices.Sorted(maps.Keys(best)) {
-		fmt.Fprintf(w, "%-12s %v\n", name, best[name])
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	writeJSON(w, http.StatusOK, workout.BestSets(s.history))
+}
+
+func (s *Server) createWorkout(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+
+	var in workout.Workout
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON: "+err.Error())
+		return
 	}
+
+	if err := in.Validate(); err != nil {
+		var ve *workout.ValidationError
+		if errors.As(err, &ve) {
+			writeError(w, http.StatusBadRequest, ve.Error())
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	in.ID = s.nextID
+	s.nextID++
+	s.history = append(s.history, in)
+
+	w.Header().Set("Location", fmt.Sprintf("/workouts/%d", in.ID))
+	writeJSON(w, http.StatusCreated, in)
 }

@@ -21,7 +21,7 @@ Tick a box when the lesson's exercise runs, then commit and push to GitHub (one 
 - [x] L8  JSON in and out, struct tags, validation, error responses
 
 ## Phase 3: SQL
-- [ ] L9  `database/sql`, SQLite, schema file, `Exec`, `QueryRow`, `Scan`, `sql.ErrNoRows`
+- [x] L9  `database/sql`, SQLite, schema file, `Exec`, `QueryRow`, `Scan`, `sql.ErrNoRows`
 - [ ] L10 Full CRUD for workouts; repository pattern behind an interface
 - [ ] L11 Joins, `GROUP BY`, aggregates (stats endpoint), indexes, `EXPLAIN QUERY PLAN`
 - [ ] L12 Transactions (create workout + its sets atomically), `context.Context`, timeouts
